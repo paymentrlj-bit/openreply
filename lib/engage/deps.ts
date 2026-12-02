@@ -157,8 +157,8 @@ export function createEngageDeps(config: EngageConfig): EngageDeps {
     store: prismaStore,
     sender: instagramSender,
     notify: (subject, body) => notifyOwner(config, subject, body),
-    classifyComment: (text) => classifyComment(config, text),
-    classifyDm: (text) => classifyDm(config, text),
+    classifyComment: (text, profile) => classifyComment(profile ? { ...config, profile } : config, text),
+    classifyDm: (text, profile) => classifyDm(profile ? { ...config, profile } : config, text),
     async scheduleLater(name, data: EngageJob, delayMs, jobId) {
       await getEngageQueue().add(name, data, { delay: delayMs, jobId });
     },

@@ -1,6 +1,6 @@
 import { matchKeywords } from "@/lib/utils/keyword-matcher";
 import { MetaApiError, RateLimitError, TokenExpiredError } from "@/lib/meta/client";
-import type { EngageConfig } from "./config";
+import { forAccount, type EngageConfig, type EngageProfile } from "./config";
 import { decideComment, decideDm } from "./decide";
 import { LlmError } from "./llm";
 import type {
@@ -91,8 +91,8 @@ export interface EngageDeps {
   store: EngageStore;
   sender: EngageSender;
   notify(subject: string, body: string): Promise<boolean>;
-  classifyComment(text: string): Promise<Classification<CommentCategory>>;
-  classifyDm(text: string): Promise<Classification<DmCategory>>;
+  classifyComment(text: string, profile?: EngageProfile): Promise<Classification<CommentCategory>>;
+  classifyDm(text: string, profile?: EngageProfile): Promise<Classification<DmCategory>>;
   scheduleLater(name: string, data: EngageJob, delayMs: number, jobId: string): Promise<void>;
   now(): number;
   random(): number;
@@ -216,6 +216,7 @@ export async function processComment(
 
   const account = await deps.store.getAccount(data.accountConnectionId);
   if (!account || account.provider !== "META") return;
+  const accountConfig = forAccount(config, account.username);
 
   const row = await deps.store.claim({
     account,
@@ -262,7 +263,7 @@ export async function processComment(
 
   let classification: Classification<CommentCategory>;
   try {
-    classification = await deps.classifyComment(text);
+    classification = await deps.classifyComment(text, accountConfig.profile);
   } catch (error) {
     // The row stays PENDING so a retry can pick it up.
     if (error instanceof LlmError && error.retryable) throw error;
@@ -275,7 +276,7 @@ export async function processComment(
     confidence: classification.confidence,
   });
 
-  const decision = decideComment(classification, config, data.commentId);
+  const decision = decideComment(classification, accountConfig, data.commentId);
 
   if (decision.kind === "ignore") {
     await run.finish("IGNORED", { reason: decision.reason });
@@ -357,6 +358,7 @@ export async function processMessage(
 
   const account = await deps.store.getAccount(data.accountConnectionId);
   if (!account || account.provider !== "META") return;
+  const accountConfig = forAccount(config, account.username);
 
   const row = await deps.store.claim({
     account,
@@ -409,7 +411,7 @@ export async function processMessage(
     };
   } else {
     try {
-      classification = await deps.classifyDm(text);
+      classification = await deps.classifyDm(text, accountConfig.profile);
     } catch (error) {
       if (error instanceof LlmError && error.retryable) throw error;
       await run.finish("ERROR", { errorMessage: describe(error) });
@@ -422,7 +424,7 @@ export async function processMessage(
     confidence: classification.confidence,
   });
 
-  const decision = decideDm(classification, config, data.messageId);
+  const decision = decideDm(classification, accountConfig, data.messageId);
 
   if (decision.kind === "ignore") {
     await run.finish("IGNORED", { reason: decision.reason });

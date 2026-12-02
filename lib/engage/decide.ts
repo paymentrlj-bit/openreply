@@ -1,4 +1,4 @@
-import type { EngageConfig } from "./config";
+import type { EngageConfig, EngageProfile } from "./config";
 import {
   checkReply,
   PRIVATE_MAX_LENGTH,
@@ -29,10 +29,15 @@ function safeOrTemplate(
   language: Language,
   maxLength: number,
   kind: TemplateKind,
-  seed: string
+  seed: string,
+  profile: EngageProfile = "jewellery"
 ): { text: string; usedFallback: boolean } {
-  const checked = checkReply(modelReply, { language, maxLength });
+  const checked = checkReply(modelReply, { language, maxLength, profile });
   if (checked.ok) return { text: checked.text, usedFallback: false };
+  // Hospital templates are reviewed in every language, so keep the person's own.
+  if (profile === "hospital") {
+    return { text: pickTemplate(kind, language, seed, profile), usedFallback: true };
+  }
   // Not sure the Marathi is right (for example Hindi crept in): a plain English
   // reply is better than a wrong Marathi one.
   if (language === "mr" || language === "mr_latn") {
@@ -61,28 +66,38 @@ export function decideComment(
       return { kind: "ignore", reason: c.category };
 
     case "complaint": {
-      if (!config.complaintDm) {
+      // A hospital never sends an automatic message about a complaint: staff answer.
+      if (config.profile === "hospital" || !config.complaintDm) {
         return { kind: "flag", reason: "complaint" };
       }
-      const r = safeOrTemplate(c.reply, c.language, PRIVATE_MAX_LENGTH, "complaint_dm", seed);
+      const r = safeOrTemplate(c.reply, c.language, PRIVATE_MAX_LENGTH, "complaint_dm", seed, config.profile);
       return { kind: "private_feedback", ...r };
     }
 
     case "emoji_only":
       return {
         kind: "public_reply",
-        text: pickReactionReply(seed),
+        text: pickReactionReply(seed, config.profile),
         usedFallback: true,
       };
 
     case "praise": {
-      const r = safeOrTemplate(c.reply, c.language, PUBLIC_MAX_LENGTH, "thanks", seed);
+      const r = safeOrTemplate(c.reply, c.language, PUBLIC_MAX_LENGTH, "thanks", seed, config.profile);
       return { kind: "public_reply", ...r };
     }
 
     case "question_price":
     case "question_location":
     case "question_other": {
+      // Hospital questions always get a fixed, reviewed answer, never model text.
+      if (config.profile === "hospital") {
+        const language = c.language;
+        return {
+          kind: "public_reply",
+          text: pickTemplate(c.category, language, seed, "hospital"),
+          usedFallback: true,
+        };
+      }
       const r = safeOrTemplate(c.reply, c.language, PUBLIC_MAX_LENGTH, c.category, seed);
       return { kind: "public_reply", ...r };
     }
@@ -96,7 +111,7 @@ export function decideDm(
 ): DmDecision {
   if (c.category === "reaction") {
     return config.dmReactions
-      ? { kind: "reply", text: pickReactionReply(seed), usedFallback: true }
+      ? { kind: "reply", text: pickReactionReply(seed, config.profile), usedFallback: true }
       : { kind: "ignore", reason: "reaction replies switched off" };
   }
 
@@ -115,7 +130,7 @@ export function decideDm(
       if (!config.dmReactions) {
         return { kind: "ignore", reason: "thank-you replies switched off" };
       }
-      const r = safeOrTemplate(c.reply, c.language, PUBLIC_MAX_LENGTH, "thanks", seed);
+      const r = safeOrTemplate(c.reply, c.language, PUBLIC_MAX_LENGTH, "thanks", seed, config.profile);
       return { kind: "reply", ...r };
     }
     case "complaint":
