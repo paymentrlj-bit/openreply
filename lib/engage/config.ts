@@ -5,6 +5,8 @@
 
 export type EngageMode = "off" | "dry-run" | "live";
 export type LlmProvider = "gemini" | "openai";
+// Which business voice answers. "jewellery" is the original RL Jewels voice.
+export type EngageProfile = "jewellery" | "hospital";
 
 export interface EngageConfig {
   mode: EngageMode;
@@ -40,6 +42,13 @@ export interface EngageConfig {
   // Local hour (India time) at which the daily digest email goes out.
   digestHourIst: number;
   extraRules: string;
+  // Voice used when no per-account rule below matches.
+  profile: EngageProfile;
+  // Name shown in the daily digest email.
+  brandName: string;
+  // Instagram usernames (lowercase, no @) answered in the hospital voice even
+  // when `profile` is something else, so one deployment can serve both brands.
+  hospitalAccounts: string[];
 }
 
 function num(value: string | undefined, fallback: number): number {
@@ -94,7 +103,20 @@ export function readEngageConfig(
     alertEmail: (env.ENGAGE_ALERT_EMAIL ?? "").trim() || null,
     digestHourIst: Math.min(23, Math.max(0, Math.floor(num(env.ENGAGE_DIGEST_HOUR_IST, 21)))),
     extraRules: (env.ENGAGE_EXTRA_RULES ?? "").trim().slice(0, 600),
+    brandName: (env.ENGAGE_BRAND_NAME ?? "").trim() || "RL Jewels",
+    profile:
+      (env.ENGAGE_PROFILE ?? "").trim().toLowerCase() === "hospital" ? "hospital" : "jewellery",
+    hospitalAccounts: (env.ENGAGE_HOSPITAL_ACCOUNTS ?? "")
+      .split(",")
+      .map((name) => name.trim().replace(/^@/, "").toLowerCase())
+      .filter(Boolean),
   };
+}
+
+/** The same settings with the voice chosen for one Instagram account. */
+export function forAccount(config: EngageConfig, username: string): EngageConfig {
+  const hospital = config.hospitalAccounts.includes(username.trim().replace(/^@/, "").toLowerCase());
+  return hospital ? { ...config, profile: "hospital" } : config;
 }
 
 /** Why the engine cannot run, or null when it is ready. */

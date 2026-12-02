@@ -1,4 +1,6 @@
 import type { Language } from "./types";
+import type { EngageProfile } from "./config";
+import { HOSPITAL_REACTIONS, HOSPITAL_TEMPLATES } from "./hospital/templates";
 
 /**
  * Fixed replies used when the model's reply fails the safety checks, and for
@@ -9,13 +11,15 @@ import type { Language } from "./types";
  */
 
 export type TemplateKind =
+  | "medical"
+  | "emergency"
   | "thanks"
   | "question_price"
   | "question_location"
   | "question_other"
   | "complaint_dm";
 
-const T: Record<TemplateKind, Record<Exclude<Language, "other">, string[]>> = {
+const T: Record<Exclude<TemplateKind, "medical" | "emergency">, Record<Exclude<Language, "other">, string[]>> = {
   thanks: {
     en: ["Thank you so much! 🙏💛", "Thank you! 🙏✨", "We really appreciate it! 💛"],
     mr: ["धन्यवाद! 🙏💛", "मनापासून आभार! 🙏", "खूप खूप धन्यवाद 🙏✨"],
@@ -76,14 +80,23 @@ export function seedIndex(seed: string, length: number): number {
 export function pickTemplate(
   kind: TemplateKind,
   language: Language,
-  seed: string
+  seed: string,
+  profile: EngageProfile = "jewellery"
 ): string {
-  const variants = T[kind][language === "other" ? "en" : language];
+  const lang = language === "other" ? "en" : language;
+  if (profile === "hospital") {
+    const variants = HOSPITAL_TEMPLATES[kind][lang];
+    return variants[seedIndex(seed, variants.length)];
+  }
+  // The jewellery voice has no medical or emergency wording; fall back to "other question".
+  const key = kind === "medical" || kind === "emergency" ? "question_other" : kind;
+  const variants = T[key][lang];
   return variants[seedIndex(seed, variants.length)];
 }
 
 /** Replies to emoji-only messages: short and language-neutral. */
-export function pickReactionReply(seed: string): string {
+export function pickReactionReply(seed: string, profile: EngageProfile = "jewellery"): string {
+  if (profile === "hospital") return HOSPITAL_REACTIONS[seedIndex(seed, HOSPITAL_REACTIONS.length)];
   const variants = [
     "Thank you! 🙏💛",
     "धन्यवाद! 🙏💛",

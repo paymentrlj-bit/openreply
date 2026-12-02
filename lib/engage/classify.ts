@@ -45,14 +45,14 @@ export async function classifyComment(
     return { category: "emoji_only", language: "other", confidence: 1, reply: "" };
   }
   if (config.faq) {
-    const hit = matchFaq(text, "comment", text);
+    const hit = matchFaq(text, "comment", text, undefined, config.profile);
     if (hit) {
       return { ...hit, confidence: 1, trusted: true };
     }
   }
   const raw = await generate(
     config,
-    commentSystemPrompt(config.extraRules),
+    commentSystemPrompt(config.extraRules, config.profile),
     `<comment>${neutralize(text)}</comment>`
   );
   const parsed = commentSchema.safeParse(raw);
@@ -72,14 +72,14 @@ export async function classifyDm(
     return { category: "reaction", language: "other", confidence: 1, reply: "" };
   }
   if (config.faq) {
-    const hit = matchFaq(text, "message", text);
+    const hit = matchFaq(text, "message", text, undefined, config.profile);
     if (hit) {
       return { category: "thanks", language: hit.language, confidence: 1, reply: hit.reply, trusted: true };
     }
   }
   const raw = await generate(
     config,
-    dmSystemPrompt(config.extraRules),
+    dmSystemPrompt(config.extraRules, config.profile),
     `<message>${neutralize(text)}</message>`
   );
   const parsed = dmSchema.safeParse(raw);

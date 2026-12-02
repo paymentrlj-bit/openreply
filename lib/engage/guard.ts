@@ -1,4 +1,6 @@
 import type { Language } from "./types";
+import type { EngageProfile } from "./config";
+import { CURE_OR_RESULT, MEDICAL_ADVICE, SUPERLATIVE } from "./hospital/rules";
 
 /**
  * Safety checks every reply must pass before it is sent. A model reply that
@@ -33,7 +35,7 @@ export type GuardResult =
 
 export function checkReply(
   raw: string,
-  options: { language: Language; maxLength: number }
+  options: { language: Language; maxLength: number; profile?: EngageProfile }
 ): GuardResult {
   let text = raw.replace(/\s+/g, " ").trim();
   // Models sometimes wrap the answer in quotes.
@@ -50,6 +52,12 @@ export function checkReply(
   }
   if ((text.match(EMOJI) ?? []).length > MAX_EMOJI) {
     return { ok: false, reason: "too many emoji" };
+  }
+
+  if (options.profile === "hospital") {
+    if (SUPERLATIVE.test(text)) return { ok: false, reason: "superlative claim" };
+    if (CURE_OR_RESULT.test(text)) return { ok: false, reason: "cure or result promise" };
+    if (MEDICAL_ADVICE.test(text)) return { ok: false, reason: "medical advice" };
   }
 
   const hasDevanagari = DEVANAGARI.test(text);

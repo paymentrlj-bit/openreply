@@ -85,14 +85,19 @@ export function formatDigestCsv(rows: DigestRow[]): string {
   return `\uFEFF${[header.map(csvCell).join(","), ...lines].join("\r\n")}`;
 }
 
-export function formatDigest(rows: DigestRow[], mode: string, date: string): string | null {
+export function formatDigest(
+  rows: DigestRow[],
+  mode: string,
+  date: string,
+  brandName = "RL Jewels"
+): string | null {
   if (rows.length === 0) return null;
 
   const counts = new Map<string, number>();
   for (const row of rows) counts.set(row.action, (counts.get(row.action) ?? 0) + 1);
 
   const lines: string[] = [
-    `RL Jewels smart replies, ${date}`,
+    `${brandName} smart replies, ${date}`,
     `Mode: ${mode}`,
     "",
     `Looked at ${rows.length} comments and messages in the last 24 hours:`,
@@ -156,7 +161,7 @@ export async function maybeSendDigest(
     },
   });
 
-  const body = formatDigest(rows, config.mode, date);
+  const body = formatDigest(rows, config.mode, date, config.brandName);
   const attachment = { filename: `smart-replies-${date}.csv`, content: formatDigestCsv(rows) };
   if (body && !(await notifyOwner(config, `Smart replies digest, ${date}`, body, [attachment]))) {
     // Email failed: try again at the next check.
