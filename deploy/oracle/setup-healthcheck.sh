@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Installs a 5-minute health check that pings Healthchecks.io.
+# Installs a 5-minute health check that pings Healthchecks.io. (The database
+# itself is checked every 3 hours, so it can sleep in between.)
 # Run after setup-worker.sh:
 #   sudo bash /opt/openreply/deploy/oracle/setup-healthcheck.sh
 # Safe to re-run (it replaces the saved URL).

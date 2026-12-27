@@ -128,6 +128,10 @@ export function formatDigest(
   return lines.join("\n");
 }
 
+// Once today's digest is known to be done, later checks skip the database so it
+// can sleep. Reset by the date changing or the worker restarting.
+let doneForDate: string | null = null;
+
 /** Sends today's digest once, after the configured hour. Safe to call often. */
 export async function maybeSendDigest(
   config: EngageConfig,
@@ -136,13 +140,17 @@ export async function maybeSendDigest(
   if (config.mode === "off" || !config.alertEmail) return;
   const { date, hour } = istParts(now);
   if (hour < config.digestHourIst) return;
+  if (doneForDate === date) return;
 
   const marker = `Engagement digest ${date}`;
   const done = await prisma.operationalEvent.findFirst({
     where: { message: marker },
     select: { id: true },
   });
-  if (done) return;
+  if (done) {
+    doneForDate = date;
+    return;
+  }
 
   const rows = await prisma.engagementLog.findMany({
     where: { createdAt: { gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) } },
@@ -170,4 +178,5 @@ export async function maybeSendDigest(
   await prisma.operationalEvent.create({
     data: { source: "SYSTEM", level: "INFO", message: marker, payload: { rows: rows.length } },
   });
+  doneForDate = date;
 }
