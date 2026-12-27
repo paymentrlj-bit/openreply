@@ -71,6 +71,16 @@ sudo bash /opt/openreply/deploy/oracle/setup-healthcheck.sh
 
 Every 5 minutes the server asks your site whether the worker is healthy. If yes, it pings Healthchecks.io. If not, it sends a failure ping. If the server itself is down, the pings simply stop, and you are alerted after the grace time. Never commit the ping URL to this repo.
 
+The database is checked too, but only every 3 hours, so a serverless database such as Neon can sleep between checks. If a full check finds the database unreachable, the check turns red until a later full check passes.
+
+## Weekly database backup
+
+One command installs a Sunday-morning backup that is saved on the server and emailed to you (see [docs/backup.md](../../docs/backup.md) for how to restore):
+
+```
+sudo bash /opt/openreply/deploy/oracle/setup-backup.sh
+```
+
 ## Smart replies (optional)
 
 Replies to comments and messages in the person's own language, with an email to you for anything sensitive. See [docs/engagement.md](../../docs/engagement.md) for what it does and how to roll it out. After merging and deploying, update the server with `setup-worker.sh`, then run:

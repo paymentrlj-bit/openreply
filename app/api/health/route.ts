@@ -80,9 +80,15 @@ async function checkQueue(): Promise<HealthCheck & { counts?: unknown }> {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  // ?shallow=1 skips the database check. The server's 5-minute monitor uses it
+  // so it does not keep a serverless database awake around the clock; a full
+  // check runs every few hours.
+  const shallow = new URL(request.url).searchParams.get("shallow") === "1";
   const [database, redis, queue, worker] = await Promise.all([
-    checkDatabase(),
+    shallow
+      ? Promise.resolve<HealthCheck>({ status: "ok", detail: "not checked (shallow)" })
+      : checkDatabase(),
     checkRedis(),
     checkQueue(),
     getWorkerHealth().catch((error) => ({
